@@ -1,0 +1,17 @@
+{
+  "name": "Rezeptbuch",
+  "short_name": "Rezepte",
+  "description": "Lieblingsrezepte sammeln und die Woche planen",
+  "lang": "de",
+  "start_url": "./#/recipes",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF7F2",
+  "theme_color": "#E9578A",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
