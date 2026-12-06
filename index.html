@@ -255,7 +255,7 @@ textarea.inp{resize:none;min-height:110px;line-height:1.5}
 /* ============================================================
    Rezeptbuch – PWA, alle Daten lokal im Browser (IndexedDB)
    ============================================================ */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 /* ---------- Icons ---------- */
 const I = {
@@ -339,7 +339,9 @@ const db = {
 async function safe(p, msg='Speichern fehlgeschlagen'){ try{ return await p }catch(e){ console.error(e); toast(msg); throw e } }
 
 /* ---------- Zustand ---------- */
-const DEFAULT_CATS = ['Frühstück','Hauptgericht','Beilage','Salat','Suppe','Dessert','Backen','Snack','Getränk'];
+const DEFAULT_CATS = ['Frühstück','Hauptgericht','Beilage','Saucen','Salat','Suppe','Dessert','Backen','Snack','Getränk'];
+// Kategorien, die nachträglich ergänzt wurden – werden auf bestehenden Geräten einmalig hinzugefügt
+const ADDED_CATS = [{name:'Saucen', after:'Beilage'}];
 const S = { recipes:[], plans:new Map(), categories:[...DEFAULT_CATS], lastBackup:null };
 const list = { q:'', cat:'', sort:'recent' };
 
@@ -348,6 +350,11 @@ async function loadAll(){
   S.recipes = await db.all('recipes');
   (await db.all('plans')).forEach(p=>S.plans.set(p.week,p));
   const cats = await db.get('meta','categories'); if(cats && Array.isArray(cats.value)) S.categories = cats.value;
+  const added = await db.get('meta','catsAdded'); const done = new Set(added ? added.value : []);
+  let catsChanged = false;
+  for(const c of ADDED_CATS){ if(done.has(c.name)) continue; done.add(c.name); catsChanged = true;
+    if(!S.categories.some(x=>norm(x)===norm(c.name))){ const i=S.categories.indexOf(c.after); if(i>=0) S.categories.splice(i+1,0,c.name); else S.categories.push(c.name) } }
+  if(catsChanged){ await db.put('meta',{key:'categories',value:S.categories}).catch(()=>{}); await db.put('meta',{key:'catsAdded',value:[...done]}).catch(()=>{}) }
   const lb = await db.get('meta','lastBackup'); if(lb) S.lastBackup = lb.value;
   const pd = await db.get('meta','pending'); if(pd && pd.value){ (pd.value.ids||[]).forEach(i=>pending.add(i)); (pd.value.del||[]).forEach(i=>pendingDel.add(i)) }
   const fw = await db.get('meta','followed'); if(fw && Array.isArray(fw.value)) followed = fw.value;
