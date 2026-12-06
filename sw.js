@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline nutzbar.
 // Bei jeder neuen Version CACHE hochzählen (z. B. v2), damit Geräte das Update laden.
-const CACHE = 'rezeptbuch-v2';
+const CACHE = 'rezeptbuch-v3';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './config.js', './vendor/supabase.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'
