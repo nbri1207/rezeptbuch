@@ -39,3 +39,18 @@ ggf. App einmal schließen und neu öffnen. Die gespeicherten Rezepte bleiben er
 Aus der gehosteten Adresse lässt sich mit https://www.pwabuilder.com eine APK erzeugen
 (Adresse eingeben → „Package for stores“ → Android). Für den Alltag reicht aber die
 Installation über Chrome – sie verhält sich wie eine normale App.
+
+## 5. Rezepte mit Freundinnen teilen (Supabase)
+
+1. Auf supabase.com ein kostenloses Projekt anlegen (Region Frankfurt).
+2. Im SQL Editor den Inhalt von `supabase-setup.sql` ausführen.
+3. Unter Authentication einen Benutzer für die Besitzerin anlegen („Auto Confirm User“)
+   und „Allow new users to sign up“ ausschalten.
+4. Project URL und anon/publishable Key in `config.js` eintragen
+   (niemals den service_role/secret Key!).
+5. In der App: „Mehr“ → anmelden → „Freigabe-Link erstellen“ → Link an Freundinnen schicken.
+   Freundinnen brauchen kein Konto. Rezepte mit Haken „Privat“ werden nicht geteilt.
+
+Hinweis: Kostenlose Supabase-Projekte werden nach einer Woche ohne Aktivität pausiert
+(vorher kommt eine Warn-Mail). Die App funktioniert dann lokal weiter; im Supabase-Dashboard
+lässt sich das Projekt wieder starten.

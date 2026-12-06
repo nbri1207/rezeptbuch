@@ -213,6 +213,24 @@ textarea.inp{resize:none;min-height:110px;line-height:1.5}
 .steps-small{margin:6px 0 0;padding-left:20px}
 .steps-small li{margin-bottom:4px}
 
+/* Teilen */
+.linkbox{background:var(--gelb-soft);border-radius:12px;padding:10px 12px;font-size:.85rem;word-break:break-all;margin:8px 0}
+.field label.checkrow{display:flex;font-weight:400;font-size:1rem;margin:0}
+.checkrow{display:flex;align-items:center;gap:12px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+.checkrow input{width:22px;height:22px;accent-color:var(--pink);flex:none;margin:0}
+.pill.priv{background:var(--rosa);color:var(--pink-dark)}
+.banner{background:var(--gelb-soft);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px;font-size:.9rem;display:flex;gap:12px;align-items:center}
+.banner svg{width:26px;height:26px;color:var(--orange);flex:none}
+.banner b{font-family:var(--serif)}
+.loading{text-align:center;color:var(--brown2);padding:56px 20px}
+.statusline{font-size:.88rem;color:var(--brown2);margin:0 0 10px;font-weight:600}
+.statusline.warn{color:#B3261E}
+.followlist{list-style:none;margin:0;padding:0}
+.followlist li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.followlist li:last-child{border-bottom:0}
+.followlist a{flex:1;color:var(--brown);font-weight:600;text-decoration:none;padding:10px 0}
+.btn:disabled{opacity:.6}
+
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--brown);color:#fff;padding:10px 18px;border-radius:999px;
   font-size:.92rem;opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -230,12 +248,14 @@ textarea.inp{resize:none;min-height:110px;line-height:1.5}
 <section id="sheet" role="dialog" aria-modal="true"></section>
 <div id="toast"></div>
 
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 "use strict";
 /* ============================================================
    Rezeptbuch – PWA, alle Daten lokal im Browser (IndexedDB)
    ============================================================ */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 /* ---------- Icons ---------- */
 const I = {
@@ -254,6 +274,9 @@ const I = {
   note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8.5 9h7M8.5 12.5h5"/></svg>',
   download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>',
   upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.5 1.8 5 4.9"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>'
 };
 document.querySelectorAll('[data-icon]').forEach(el=>{el.outerHTML=I[el.dataset.icon]});
@@ -326,6 +349,8 @@ async function loadAll(){
   (await db.all('plans')).forEach(p=>S.plans.set(p.week,p));
   const cats = await db.get('meta','categories'); if(cats && Array.isArray(cats.value)) S.categories = cats.value;
   const lb = await db.get('meta','lastBackup'); if(lb) S.lastBackup = lb.value;
+  const pd = await db.get('meta','pending'); if(pd && pd.value){ (pd.value.ids||[]).forEach(i=>pending.add(i)); (pd.value.del||[]).forEach(i=>pendingDel.add(i)) }
+  const fw = await db.get('meta','followed'); if(fw && Array.isArray(fw.value)) followed = fw.value;
   if(!idb) setTimeout(()=>toast('Hinweis: Speichern ist hier nicht dauerhaft möglich'),800);
 }
 const saveCats = () => safe(db.put('meta',{key:'categories',value:S.categories}));
@@ -338,6 +363,100 @@ async function savePlan(plan){
   if(empty){ S.plans.delete(plan.week); await safe(db.del('plans',plan.week)) }
   else { S.plans.set(plan.week,plan); await safe(db.put('plans',plan)) }
 }
+
+/* ---------- Online: Rezepte für Freundinnen freigeben (Supabase) ---------- */
+const CFG = window.REZEPTBUCH_CONFIG || {};
+const cloud = { client:null, user:null, share:null, syncing:false, lastSync:null, error:null,
+  available: !!(CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase && window.supabase.createClient) };
+const pending = new Set();      // Rezept-IDs, die (erneut) hochgeladen werden müssen
+const pendingDel = new Set();   // gelöschte Rezept-IDs
+let followed = [];              // geöffnete Rezeptbücher von Freundinnen [{token,name}]
+
+function cloudInit(){
+  if(!cloud.available) return;
+  try{ cloud.client = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey,
+         {auth:{persistSession:true, autoRefreshToken:true, storageKey:'rezeptbuch-auth'}}) }
+  catch(e){ console.error(e); cloud.available = false }
+}
+async function cloudSession(){
+  if(!cloud.client) return null;
+  try{
+    const res = await Promise.race([cloud.client.auth.getSession(), new Promise(r=>setTimeout(()=>r(null),4000))]);
+    cloud.user = res && res.data && res.data.session ? res.data.session.user : null;
+  }catch(e){ cloud.user = null }
+  return cloud.user;
+}
+async function cloudLogin(email, password){
+  const {data, error} = await cloud.client.auth.signInWithPassword({email, password});
+  if(error) throw error;
+  cloud.user = data.user;
+  await loadShare().catch(e=>console.warn(e));
+  markAllPending();
+}
+async function loadShare(){
+  const {data, error} = await cloud.client.from('shares').select('*').eq('owner', cloud.user.id).maybeSingle();
+  if(error) throw error; cloud.share = data;
+}
+function newToken(){ const a = new Uint8Array(18); crypto.getRandomValues(a);
+  return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') }
+const shareUrl = t => location.origin + location.pathname + '#/shared/' + t;
+const photoPath = id => `${cloud.user.id}/${id}.jpg`;
+const photoUrl = (path, v) => `${CFG.supabaseUrl.replace(/\/+$/,'')}/storage/v1/object/public/photos/${path.split('/').map(encodeURIComponent).join('/')}?v=${v||0}`;
+const photoVer = r => r.hasPhoto ? (r.photoVer || 1) : 0;
+
+function savePending(){ return db.put('meta',{key:'pending', value:{ids:[...pending], del:[...pendingDel]}}).catch(()=>{}) }
+function markPending(id){ pending.add(id); pendingDel.delete(id); savePending(); syncSoon() }
+function markDeleted(id){ pending.delete(id); pendingDel.add(id); savePending(); syncSoon() }
+function markAllPending(){ S.recipes.forEach(r=>pending.add(r.id)); savePending(); syncSoon(300) }
+let syncTimer;
+function syncSoon(ms=1200){ if(!cloud.user) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms) }
+function dataURLtoBlob(u){ const [h,b] = u.split(','); const bin = atob(b); const a = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) a[i] = bin.charCodeAt(i); return new Blob([a], {type:(h.match(/:(.*?);/)||[])[1]||'image/jpeg'}) }
+
+async function pushRecipe(r){
+  const sb = cloud.client; const ver = photoVer(r);
+  if(r.hasPhoto && r.photoUp !== ver){
+    const full = await db.get('photos', r.id);
+    if(full){ const {error} = await sb.storage.from('photos').upload(photoPath(r.id), dataURLtoBlob(full), {upsert:true, contentType:'image/jpeg', cacheControl:'3600'}); if(error) throw error }
+    r.photoUp = ver; await db.put('recipes', r);
+  } else if(!r.hasPhoto && r.photoUp){
+    await sb.storage.from('photos').remove([photoPath(r.id)]);
+    r.photoUp = 0; await db.put('recipes', r);
+  }
+  const data = { id:r.id, title:r.title, category:r.category||'', tags:r.tags||[], ingredients:r.ingredients||'', steps:r.steps||'',
+    notes:r.notes||'', source:r.source||'', private:!!r.private, thumb:r.thumb||'', photo:r.hasPhoto ? photoPath(r.id) : null,
+    photoVer:ver, createdAt:r.createdAt||0, updatedAt:r.updatedAt||0 };
+  const {error} = await sb.from('recipes').upsert({id:r.id, owner:cloud.user.id, data, updated_at:r.updatedAt||Date.now(), deleted:false}, {onConflict:'owner,id'});
+  if(error) throw error;
+}
+async function pushDelete(id){
+  const sb = cloud.client;
+  try{ await sb.storage.from('photos').remove([photoPath(id)]) }catch(e){}
+  const {error} = await sb.from('recipes').upsert({id, owner:cloud.user.id, data:{id}, updated_at:Date.now(), deleted:true}, {onConflict:'owner,id'});
+  if(error) throw error;
+}
+async function syncNow(){
+  if(!cloud.user || cloud.syncing) return;
+  if(!navigator.onLine){ cloud.error = 'offline'; refreshCloudStatus(); return }
+  cloud.syncing = true; cloud.error = null; refreshCloudStatus();
+  try{
+    for(const id of [...pendingDel]){ await pushDelete(id); pendingDel.delete(id); await savePending() }
+    for(const id of [...pending]){ const r = recipeById(id); if(r) await pushRecipe(r); pending.delete(id); await savePending(); refreshCloudStatus() }
+    cloud.lastSync = Date.now();
+  }catch(e){ console.error(e); cloud.error = (e && e.message) || 'unbekannter Fehler' }
+  finally{ cloud.syncing = false; refreshCloudStatus() }
+}
+window.addEventListener('online', ()=>syncSoon(500));
+function cloudStatusText(){
+  const n = pending.size + pendingDel.size;
+  if(cloud.syncing) return {t:`Wird abgeglichen … (${n} offen)`, warn:false};
+  if(cloud.error==='offline' && n) return {t:`Offline – ${n} Änderung(en) werden später hochgeladen`, warn:true};
+  if(cloud.error && cloud.error!=='offline') return {t:`Abgleich fehlgeschlagen: ${cloud.error}`, warn:true};
+  if(n) return {t:`${n} Änderung(en) warten auf Upload`, warn:false};
+  return {t: cloud.lastSync ? `✓ Alles online · abgeglichen um ${new Date(cloud.lastSync).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr` : '✓ Alles online', warn:false};
+}
+function refreshCloudStatus(){ const el = $('#cloudstatus'); if(!el) return; const st = cloudStatusText(); el.textContent = st.t; el.classList.toggle('warn', st.warn) }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); toast('Link kopiert') }catch(e){ prompt('Link kopieren:', t) } }
 
 /* ---------- Bilder verkleinern ---------- */
 async function loadImage(file){
@@ -386,7 +505,7 @@ function render(){
   else if(visited[visited.length-1]!==h) visited.push(h);
   currentHash = h; leaveGuard = null;
   closeSheetUI();
-  const [name, arg] = h.slice(2).split('/');
+  const [name, arg, arg2] = h.slice(2).split('/');
   const tab = ['recipe','edit','new'].includes(name) ? 'recipes' : name;
   $$('#tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   window.scrollTo(0,0);
@@ -397,6 +516,7 @@ function render(){
     case 'new':    return renderEdit(view, null);
     case 'plan':   return renderPlan(view, arg);
     case 'settings': return renderSettings(view);
+    case 'shared': return renderShared(view, arg||'', arg2 ? decodeURIComponent(arg2) : null);
     default:       return renderList(view);
   }
 }
@@ -436,18 +556,21 @@ function filtered(){
   return arr;
 }
 function thumbHTML(r, cls='thumb'){ return r.thumb ? `<img class="${cls}" src="${r.thumb}" alt="" loading="lazy">` : `<div class="${cls} ph">${initial(r.title)}</div>` }
+function cardsHTML(arr){
+  return `<div class="cards">${arr.map(r=>`
+    <button class="rcard" data-id="${esc(r.id)}">
+      ${thumbHTML(r)}
+      <div class="info"><div class="t">${r.private?'🔒 ':''}${esc(r.title)}</div>
+      <div class="s">${esc([r.category, ...(r.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · ') || 'Ohne Kategorie')}</div></div>
+    </button>`).join('')}</div>`;
+}
 function drawList(){
   const box = $('#list'); const arr = filtered();
   if(!S.recipes.length){
     box.innerHTML = `<div class="empty"><div class="big">🍰</div><b>Noch keine Rezepte</b>Tippe auf das <b style="display:inline;font-family:inherit;font-size:inherit">+</b> unten rechts, um dein erstes Lieblingsrezept einzutragen.</div>`; return;
   }
   if(!arr.length){ box.innerHTML = `<div class="empty"><div class="big">🔍</div><b>Nichts gefunden</b>Versuch es mit einem anderen Suchbegriff oder einer anderen Kategorie.</div>`; return }
-  box.innerHTML = `<div class="cards">${arr.map(r=>`
-    <button class="rcard" data-id="${esc(r.id)}">
-      ${thumbHTML(r)}
-      <div class="info"><div class="t">${esc(r.title)}</div>
-      <div class="s">${esc([r.category, ...(r.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · ') || 'Ohne Kategorie')}</div></div>
-    </button>`).join('')}</div>`;
+  box.innerHTML = cardsHTML(arr);
   $$('.rcard',box).forEach(b=>b.onclick=()=>go('#/recipe/'+encodeURIComponent(b.dataset.id)));
 }
 
@@ -463,13 +586,22 @@ async function renderRecipe(view,id){
   ]});
   const photo = r.hasPhoto ? await db.get('photos', r.id) : null;
   if(currentHash !== location.hash) return;
+  view.innerHTML = recipeArticleHTML(r, photo, `
+      <button class="btn primary" id="toplan">${I.calendar} Im Wochenplan eintragen</button>
+      <button class="btn ghost" id="toedit">${I.edit} Bearbeiten</button>`);
+  $('#toplan').onclick = ()=>openPlanPicker(r);
+  $('#toedit').onclick = ()=>go('#/edit/'+encodeURIComponent(r.id));
+  $$('.pill.tag',view).forEach(b=>b.onclick=()=>{ list.q=b.dataset.tag; list.cat=''; go('#/recipes') });
+}
+function recipeArticleHTML(r, photo, buttons){
   const ing = lines(r.ingredients), steps = lines(r.steps);
   const src = (r.source||'').trim(); const isUrl = /^https?:\/\//i.test(src);
-  view.innerHTML = `<article class="recipe">
-    ${photo?`<img class="hero" src="${photo}" alt="${esc(r.title)}">`:''}
+  return `<article class="recipe">
+    ${photo?`<img class="hero" src="${photo}" alt="${esc(r.title)}" onerror="this.remove()">`:''}
     <h2 class="rtitle">${esc(r.title)}</h2>
     <div class="meta">
       ${r.category?`<span class="pill cat">${esc(r.category)}</span>`:''}
+      ${r.private?'<span class="pill priv">🔒 privat</span>':''}
       ${(r.tags||[]).map(t=>`<button class="pill tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}
     </div>
     ${ing.length?`<section class="box"><h3>Zutaten</h3><ul class="ing">${ing.map(l=>{
@@ -478,14 +610,8 @@ async function renderRecipe(view,id){
     ${steps.length?`<section class="box"><h3>Zubereitung</h3><ol class="steps">${steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''}
     ${(r.notes||'').trim()?`<section class="box"><h3>Notizen</h3><div class="notes">${esc(r.notes.trim())}</div></section>`:''}
     ${src?`<section class="box source"><h3>Quelle</h3>${isUrl?`<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src)}</a>`:esc(src)}</section>`:''}
-    <div class="btnrow">
-      <button class="btn primary" id="toplan">${I.calendar} Im Wochenplan eintragen</button>
-      <button class="btn ghost" id="toedit">${I.edit} Bearbeiten</button>
-    </div>
+    <div class="btnrow">${buttons}</div>
   </article>`;
-  $('#toplan').onclick = ()=>openPlanPicker(r);
-  $('#toedit').onclick = ()=>go('#/edit/'+encodeURIComponent(r.id));
-  $$('.pill.tag',view).forEach(b=>b.onclick=()=>{ list.q=b.dataset.tag; list.cat=''; go('#/recipes') });
 }
 
 /* ============================================================
@@ -528,6 +654,7 @@ async function renderEdit(view,id){
       <textarea class="inp" id="f-notes" placeholder="z. B. schmeckt am nächsten Tag noch besser">${esc(r.notes)}</textarea></div>
     <div class="field"><label for="f-src">Quelle</label>
       <input class="inp" id="f-src" value="${esc(r.source)}" placeholder="z. B. von Oma oder https://…" autocomplete="off"></div>
+    <div class="field"><label class="checkrow"><input type="checkbox" id="f-priv" ${r.private?'checked':''}><span><b>Privat</b> – nicht mit Freundinnen teilen</span></label></div>
     <div class="btnrow"><button class="btn primary block" id="savebtn">${I.check} Speichern</button></div>
     ${isNew?'':`<div class="btnrow"><button class="btn danger block" id="delbtn">${I.trash} Rezept löschen</button></div>`}
   </div>`;
@@ -583,15 +710,15 @@ async function renderEdit(view,id){
     const now = Date.now();
     const out = { ...r, title, category:$('#f-cat').value, tags:[...tags],
       ingredients:$('#f-ing').value.trim(), steps:$('#f-steps').value.trim(),
-      notes:$('#f-notes').value.trim(), source:$('#f-src').value.trim(),
+      notes:$('#f-notes').value.trim(), source:$('#f-src').value.trim(), private:$('#f-priv').checked,
       createdAt: r.createdAt || now, updatedAt: now };
     try{
-      if(newPhoto){ await db.put('photos', newPhoto.full, out.id); out.hasPhoto=true; out.thumb=newPhoto.thumb }
-      else if(newPhoto===null){ await db.del('photos', out.id); out.hasPhoto=false; out.thumb='' }
+      if(newPhoto){ await db.put('photos', newPhoto.full, out.id); out.hasPhoto=true; out.thumb=newPhoto.thumb; out.photoVer=now }
+      else if(newPhoto===null){ await db.del('photos', out.id); out.hasPhoto=false; out.thumb=''; out.photoVer=0 }
       await db.put('recipes', out);
     }catch(e){ console.error(e); toast('Speichern fehlgeschlagen – evtl. ist der Speicher voll'); return }
     const i = S.recipes.findIndex(x=>x.id===out.id); if(i>=0) S.recipes[i]=out; else S.recipes.push(out);
-    dirty = false; leaveGuard = null;
+    dirty = false; leaveGuard = null; markPending(out.id);
     toast('Gespeichert');
     if(isNew) replaceRoute('#/recipe/'+encodeURIComponent(out.id)); else goBack(parent);
   }
@@ -606,7 +733,7 @@ async function renderEdit(view,id){
       if(changed) await savePlan(p);
     }
     await safe(db.del('recipes',orig.id)); await safe(db.del('photos',orig.id));
-    S.recipes = S.recipes.filter(x=>x.id!==orig.id);
+    S.recipes = S.recipes.filter(x=>x.id!==orig.id); markDeleted(orig.id);
     dirty=false; leaveGuard=null; toast('Rezept gelöscht');
     replaceRoute('#/recipes');
   };
@@ -744,6 +871,8 @@ async function renderSettings(view){
   const lb = S.lastBackup ? new Date(S.lastBackup).toLocaleDateString('de-DE',{day:'numeric',month:'long',year:'numeric'}) : 'noch nie';
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   view.innerHTML = `<div class="settings">
+    ${shareSectionHTML()}
+    ${followedSectionHTML()}
     <section class="box"><h3>Kategorien</h3>
       <ul class="catlist">${S.categories.map((c,i)=>`<li><span class="cn">${esc(c)}</span><span class="cc">${counts[c]||0}</span>
         <button class="xbtn" data-up="${i}" aria-label="Nach oben" ${i===0?'disabled style="opacity:.3"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -780,14 +909,15 @@ async function renderSettings(view){
     const v=(prompt('Neuer Name für die Kategorie:', old)||'').trim(); if(!v || v===old) return;
     if(S.categories.some((c,k)=>k!==i && norm(c)===norm(v))){ toast('Diese Kategorie gibt es schon'); return }
     S.categories[i]=v; await saveCats();
-    for(const r of S.recipes){ if(r.category===old){ r.category=v; await safe(db.put('recipes',r)) } }
+    for(const r of S.recipes){ if(r.category===old){ r.category=v; r.updatedAt=Date.now(); await safe(db.put('recipes',r)); markPending(r.id) } }
     if(list.cat===old) list.cat=v; render() });
   $$('[data-delc]').forEach(b=>b.onclick=async()=>{ const i=+b.dataset.delc; const c=S.categories[i]; const n=counts[c]||0;
     if(!confirm(n ? `Kategorie „${c}“ löschen? ${n} Rezept(e) sind dann ohne Kategorie.` : `Kategorie „${c}“ löschen?`)) return;
     S.categories.splice(i,1); await saveCats();
-    for(const r of S.recipes){ if(r.category===c){ r.category=''; await safe(db.put('recipes',r)) } }
+    for(const r of S.recipes){ if(r.category===c){ r.category=''; r.updatedAt=Date.now(); await safe(db.put('recipes',r)); markPending(r.id) } }
     if(list.cat===c) list.cat=''; render() });
 
+  bindShareSection();
   $('#exp').onclick = exportBackup;
   $('#imp').onclick = ()=>$('#impfile').click();
   $('#impfile').onchange = async e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importBackup(f) };
@@ -847,7 +977,7 @@ async function importBackup(file){
       (data.categories||[]).forEach(c=>{ if(!S.categories.some(x=>norm(x)===norm(c))) S.categories.push(c) });
       if(!S.categories.length) S.categories=[...DEFAULT_CATS];
       await saveCats();
-      closeSheet(); toast('Backup geladen'); setTimeout(render, 50);
+      markAllPending(); closeSheet(); toast('Backup geladen'); setTimeout(render, 50);
     }catch(e){ console.error(e); toast('Laden fehlgeschlagen') }
   };
   $('#im-merge',sh).onclick = ()=>run(false);
@@ -855,10 +985,181 @@ async function importBackup(file){
 }
 
 /* ============================================================
+   TEILEN – Einstellungen
+   ============================================================ */
+function shareSectionHTML(){
+  const head = `<section class="box"><h3>Mit Freundinnen teilen</h3>`;
+  if(!cloud.available) return head + `<p class="muted">Die Online-Funktion ist in dieser Version noch nicht eingerichtet.</p></section>`;
+  if(!cloud.user) return head + `
+    <p>Melde dich an, um deine Rezepte online zu stellen. Freundinnen können sie dann über einen geheimen Link ansehen – ganz ohne eigenes Konto.</p>
+    <div class="field"><input class="inp" id="li-mail" type="email" placeholder="E-Mail" autocomplete="username" inputmode="email"></div>
+    <div class="field"><input class="inp" id="li-pw" type="password" placeholder="Passwort" autocomplete="current-password" enterkeyhint="go"></div>
+    <button class="btn primary block" id="li-go">Anmelden</button></section>`;
+  const s = cloud.share; const st = cloudStatusText(); const nPriv = S.recipes.filter(r=>r.private).length;
+  return head + `
+    <p class="muted" style="margin-bottom:4px">Angemeldet als <b>${esc(cloud.user.email||'')}</b></p>
+    <p class="statusline ${st.warn?'warn':''}" id="cloudstatus">${esc(st.t)}</p>
+    ${nPriv?`<p class="muted">🔒 ${nPriv} Rezept(e) sind privat und werden nicht geteilt.</p>`:''}
+    ${s ? `
+      <div class="field"><label for="sh-name">Name deines Rezeptbuchs</label>
+        <div class="row"><input class="inp" id="sh-name" value="${esc(s.name||'')}" placeholder="z. B. Annas Rezepte" autocomplete="off">
+        <button class="btn ghost" id="sh-savename" aria-label="Name speichern">${I.check}</button></div></div>
+      <div class="linkbox">${esc(shareUrl(s.token))}</div>
+      <div class="btnrow"><button class="btn primary" id="sh-share">${I.share} Link teilen</button>
+        <button class="btn ghost" id="sh-copy">${I.copy} Kopieren</button></div>
+      <div class="btnrow"><button class="btn ghost" id="sh-open">${I.users} So sehen es Freundinnen</button>
+        <button class="btn danger" id="sh-revoke">Link zurückziehen</button></div>`
+    : `
+      <p>Erstelle einen Link für deine Freundinnen. Wer den Link hat, kann deine Rezepte ansehen, aber nichts ändern.</p>
+      <div class="field"><input class="inp" id="sh-name" placeholder="Name des Rezeptbuchs, z. B. Annas Rezepte" autocomplete="off"></div>
+      <button class="btn primary block" id="sh-create">${I.share} Freigabe-Link erstellen</button>`}
+    <div class="btnrow" style="margin-top:14px"><button class="btn ghost" id="sync-now">${I.refresh} Jetzt abgleichen</button>
+      <button class="btn ghost" id="logout">Abmelden</button></div>
+  </section>`;
+}
+function followedSectionHTML(){
+  if(!followed.length) return '';
+  return `<section class="box"><h3>Rezeptbücher von Freundinnen</h3><ul class="followlist">${followed.map((f,i)=>`
+    <li><a href="#/shared/${esc(f.token)}">${esc(f.name||'Geteiltes Rezeptbuch')}</a>
+    <button class="xbtn" data-unf="${i}" aria-label="Aus Liste entfernen">${I.x}</button></li>`).join('')}</ul></section>`;
+}
+function bindShareSection(){
+  const on = (id,fn)=>{ const el=$('#'+id); if(el) el.onclick=fn };
+  on('li-go', async ()=>{
+    const email=$('#li-mail').value.trim(), pw=$('#li-pw').value;
+    if(!email || !pw){ toast('Bitte E-Mail und Passwort eingeben'); return }
+    const b=$('#li-go'); b.disabled=true; b.textContent='Anmelden …';
+    try{ await cloudLogin(email,pw); toast('Angemeldet – Rezepte werden hochgeladen'); render() }
+    catch(e){ console.error(e); b.disabled=false; b.textContent='Anmelden';
+      toast(/invalid|credentials/i.test(e.message||'') ? 'E-Mail oder Passwort falsch' : (navigator.onLine ? 'Anmeldung fehlgeschlagen' : 'Keine Internetverbindung')) }
+  });
+  const pw=$('#li-pw'); if(pw) pw.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#li-go').click() } };
+  on('sh-create', async ()=>{
+    const name=$('#sh-name').value.trim(); const b=$('#sh-create'); b.disabled=true;
+    const {data,error} = await cloud.client.from('shares').insert({owner:cloud.user.id, token:newToken(), name}).select().single();
+    if(error){ console.error(error); b.disabled=false; toast('Link konnte nicht erstellt werden'); return }
+    cloud.share = data; syncSoon(100); toast('Link erstellt'); render();
+  });
+  on('sh-savename', async ()=>{
+    const name=$('#sh-name').value.trim();
+    const {error} = await cloud.client.from('shares').update({name}).eq('owner',cloud.user.id);
+    if(error){ console.error(error); toast('Speichern fehlgeschlagen'); return }
+    cloud.share.name = name; toast('Name gespeichert');
+  });
+  on('sh-share', async ()=>{
+    const url=shareUrl(cloud.share.token); const title=cloud.share.name || 'Mein Rezeptbuch';
+    if(navigator.share){ try{ await navigator.share({title, text:`Schau dir meine Rezepte an: ${title}`, url}); return }catch(e){ if(e.name==='AbortError') return } }
+    copyText(url);
+  });
+  on('sh-copy', ()=>copyText(shareUrl(cloud.share.token)));
+  on('sh-open', ()=>{ sharedCache.delete(cloud.share.token); go('#/shared/'+cloud.share.token) });
+  on('sh-revoke', async ()=>{
+    if(!confirm('Link zurückziehen? Wer den alten Link hat, sieht deine Rezepte dann nicht mehr. Danach kannst du einen neuen Link erstellen.')) return;
+    const {error} = await cloud.client.from('shares').delete().eq('owner',cloud.user.id);
+    if(error){ console.error(error); toast('Das hat nicht geklappt'); return }
+    cloud.share = null; toast('Link zurückgezogen'); render();
+  });
+  on('sync-now', ()=>{ S.recipes.forEach(r=>pending.add(r.id)); savePending(); syncNow() });
+  on('logout', async ()=>{
+    if(!confirm('Abmelden? Deine Rezepte bleiben auf diesem Gerät, werden aber nicht mehr online aktualisiert.')) return;
+    try{ await cloud.client.auth.signOut() }catch(e){}
+    cloud.user=null; cloud.share=null; render();
+  });
+  $$('[data-unf]').forEach(b=>b.onclick=()=>{ followed.splice(+b.dataset.unf,1); db.put('meta',{key:'followed',value:followed}).catch(()=>{}); render() });
+}
+
+/* ============================================================
+   GETEILTES REZEPTBUCH ANSEHEN (für Freundinnen, ohne Konto)
+   ============================================================ */
+const sharedCache = new Map();
+const sharedList = { token:null, q:'', cat:'' };
+async function fetchShared(token){
+  if(sharedCache.has(token)) return sharedCache.get(token);
+  if(!cloud.client) throw new Error('nocloud');
+  const {data, error} = await cloud.client.rpc('shared_book', {p_token:token});
+  if(error) throw error;
+  sharedCache.set(token, data);
+  if(data && !(cloud.share && cloud.share.token===token)){
+    const f = followed.find(x=>x.token===token);
+    if(f) f.name = data.name || f.name; else followed.push({token, name:data.name||''});
+    db.put('meta',{key:'followed', value:followed}).catch(()=>{});
+  }
+  return data;
+}
+async function renderShared(view, token, rid){
+  const listHash = '#/shared/'+token;
+  setTop({title:'Geteiltes Rezeptbuch', back: rid ? ()=>goBack(listHash) : null});
+  if(!cloud.available){ view.innerHTML = `<div class="empty"><div class="big">📡</div><b>Nicht verfügbar</b>Geteilte Rezeptbücher können in dieser Version nicht geöffnet werden.</div>`; return }
+  if(!sharedCache.has(token)) view.innerHTML = `<div class="loading">Rezepte werden geladen …</div>`;
+  let book;
+  try{ book = await fetchShared(token) }
+  catch(e){
+    console.error(e); if(currentHash!==location.hash) return;
+    view.innerHTML = `<div class="empty"><div class="big">📡</div><b>Laden fehlgeschlagen</b>Bitte prüfe die Internetverbindung.
+      <div class="btnrow" style="justify-content:center;margin-top:14px"><button class="btn primary" id="retry">Erneut versuchen</button></div></div>`;
+    $('#retry').onclick = ()=>render(); return;
+  }
+  if(currentHash!==location.hash) return;
+  if(!book){ view.innerHTML = `<div class="empty"><div class="big">🔒</div><b>Link nicht gültig</b>Dieser Freigabe-Link existiert nicht (mehr). Frag nach einem neuen Link.</div>`; return }
+  const name = book.name || 'Geteiltes Rezeptbuch';
+  const recipes = book.recipes || [];
+  if(rid){
+    const r = recipes.find(x=>x.id===rid); if(!r){ replaceRoute(listHash); return }
+    setTop({title:'', back:()=>goBack(listHash)});
+    view.innerHTML = recipeArticleHTML(r, r.photo ? photoUrl(r.photo, r.photoVer) : null,
+      `<button class="btn primary" id="copy">${I.copy} In mein Rezeptbuch übernehmen</button>`);
+    $('#copy').onclick = ()=>copyToMine(r, name);
+    $$('.pill.tag',view).forEach(b=>b.onclick=()=>{ sharedList.q=b.dataset.tag; sharedList.cat=''; go(listHash) });
+    return;
+  }
+  setTop({title:name, actions:[{icon:I.refresh, label:'Aktualisieren', fn:()=>{ sharedCache.delete(token); render() }}]});
+  const sl = sharedList; if(sl.token!==token){ sl.token=token; sl.q=''; sl.cat='' }
+  const cats = [...new Set(recipes.map(r=>r.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  view.innerHTML = `
+    <div class="banner">${I.users}<div>Du siehst die Rezepte aus <b>${esc(name)}</b>. Einzelne Rezepte kannst du in dein eigenes Rezeptbuch übernehmen.</div></div>
+    ${recipes.length?`<div class="searchrow"><label class="search">${I.search}<input id="q" type="search" placeholder="Rezept, Zutat oder Tag suchen" value="${esc(sl.q)}" autocomplete="off"></label></div>`:''}
+    ${cats.length>1?`<div class="chips" id="cats"><button class="chip ${sl.cat===''?'active':''}" data-cat="">Alle<span class="n">${recipes.length}</span></button>${cats.map(c=>`<button class="chip ${sl.cat===c?'active':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}
+    <div id="list"></div>`;
+  const draw = ()=>{
+    const q = norm(sl.q).replace(/^#/,'').trim();
+    const arr = recipes.filter(r=>(!sl.cat || r.category===sl.cat) && (!q || norm([r.title, r.category, (r.tags||[]).join(' '), r.ingredients, r.notes].join(' ')).includes(q)));
+    $('#list').innerHTML = !recipes.length ? `<div class="empty"><div class="big">🍽️</div><b>Noch keine Rezepte</b>Hier wurden noch keine Rezepte geteilt.</div>`
+      : arr.length ? cardsHTML(arr) : `<div class="empty"><div class="big">🔍</div><b>Nichts gefunden</b>Versuch es mit einem anderen Suchbegriff.</div>`;
+    $$('#list .rcard').forEach(b=>b.onclick=()=>go(listHash+'/'+encodeURIComponent(b.dataset.id)));
+  };
+  if($('#q')) $('#q').oninput = e=>{ sl.q=e.target.value; draw() };
+  $$('#cats .chip').forEach(b=>b.onclick=()=>{ sl.cat=b.dataset.cat; $$('#cats .chip').forEach(x=>x.classList.toggle('active',x===b)); draw() });
+  draw();
+}
+async function copyToMine(r, owner){
+  if(S.recipes.some(x=>norm(x.title)===norm(r.title)) && !confirm(`Du hast schon ein Rezept „${r.title}“. Trotzdem übernehmen?`)) return;
+  const btn = $('#copy'); if(btn){ btn.disabled=true; btn.textContent='Wird übernommen …' }
+  const now = Date.now();
+  const nr = { id:uid(), title:r.title||'Rezept', category:r.category||'', tags:[...(r.tags||[])], ingredients:r.ingredients||'',
+    steps:r.steps||'', notes:r.notes||'', source:r.source || `aus ${owner}`, private:false, hasPhoto:false, thumb:'', createdAt:now, updatedAt:now };
+  if(r.photo){
+    try{ const res = await fetch(photoUrl(r.photo, r.photoVer));
+      if(res.ok){ const p = await processPhoto(await res.blob()); await db.put('photos', p.full, nr.id); nr.hasPhoto=true; nr.thumb=p.thumb; nr.photoVer=now } }
+    catch(e){ console.warn('Foto nicht übernommen', e) }
+  }
+  try{ await db.put('recipes', nr) }catch(e){ console.error(e); toast('Speichern fehlgeschlagen'); if(btn) btn.disabled=false; return }
+  S.recipes.push(nr);
+  if(nr.category && !S.categories.includes(nr.category)){ S.categories.push(nr.category); saveCats() }
+  markPending(nr.id);
+  toast('In dein Rezeptbuch übernommen');
+  if(btn){ btn.disabled=false; btn.innerHTML=`${I.check} Übernommen – ansehen`; btn.onclick=()=>go('#/recipe/'+encodeURIComponent(nr.id)) }
+}
+
+/* ============================================================
    START
    ============================================================ */
 (async function start(){
   await loadAll();
+  cloudInit();
+  if(await cloudSession()){
+    loadShare().then(()=>{ if(location.hash.startsWith('#/settings')) render() }).catch(e=>console.warn(e));
+    syncSoon(1500);
+  }
   if(navigator.storage && navigator.storage.persist){ navigator.storage.persist().catch(()=>{}) }
   if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
     navigator.serviceWorker.register('sw.js').catch(()=>{});
