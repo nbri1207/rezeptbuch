@@ -82,3 +82,8 @@ create policy "photos_update_own" on storage.objects for update to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "photos_delete_own" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- 5) Rechte für angemeldete Nutzerinnen (neue Supabase-Projekte vergeben diese nicht automatisch)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.recipes to authenticated;
+grant select, insert, update, delete on public.shares  to authenticated;
