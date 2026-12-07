@@ -230,7 +230,13 @@ textarea.inp{resize:none;min-height:110px;line-height:1.5}
 .followlist li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
 .followlist li:last-child{border-bottom:0}
 .followlist a{flex:1;color:var(--brown);font-weight:600;text-decoration:none;padding:10px 0}
-.btn:disabled{opacity:.6}
+.btn:disabled{opacity:.45}
+.daychips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.daychips button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px 4px;font-size:.88rem;color:var(--brown)}
+.daychips button.today{border-color:var(--gelb)}
+.daychips button.cur{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.txtico{display:grid;place-items:center;background:var(--gelb-soft);color:var(--orange)}
+.txtico svg{width:22px;height:22px}
 
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--brown);color:#fff;padding:10px 18px;border-radius:999px;
   font-size:.92rem;opacity:0;pointer-events:none;transition:all .25s;z-index:60;max-width:90vw;text-align:center}
@@ -256,7 +262,7 @@ textarea.inp{resize:none;min-height:110px;line-height:1.5}
 /* ============================================================
    Rezeptbuch – PWA, alle Daten lokal im Browser (IndexedDB)
    ============================================================ */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 /* ---------- Icons ---------- */
 const I = {
@@ -793,6 +799,7 @@ function renderPlan(view, weekArg){
   if(!isCurrent) $('#today').onclick = ()=>goWeek(thisMon);
   $$('[data-add]',view).forEach(b=>b.onclick=()=>openAddSheet(week, +b.dataset.add));
   $$('.entry [data-open]',view).forEach(b=>b.onclick=()=>go('#/recipe/'+encodeURIComponent(b.dataset.open)));
+  $$('.entry [data-edit]',view).forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.edit.split(',').map(Number); openEntrySheet(week,i,j) });
   $$('.entry [data-del]',view).forEach(b=>b.onclick=async()=>{
     const [i,j] = b.dataset.del.split(',').map(Number); const p=getPlan(week); p.days[i].splice(j,1); await savePlan(p); render();
   });
@@ -813,11 +820,89 @@ function entryHTML(e,i,j){
   if(e.type==='recipe'){
     const r = recipeById(e.recipeId);
     if(r) return `<li class="entry"><button class="e-main" data-open="${esc(r.id)}">${thumbHTML(r,'mini')}<span class="et link">${esc(r.title)}</span></button>
+      <button class="xbtn" data-edit="${i},${j}" aria-label="Eintrag bearbeiten">${I.edit}</button>
       <button class="xbtn" data-del="${i},${j}" aria-label="Entfernen">${I.x}</button></li>`;
   }
-  return `<li class="entry"><div class="e-main"><div class="mini txt">${I.note}</div><span class="et">${esc(e.text||'(gelöschtes Rezept)')}</span></div>
+  return `<li class="entry"><button class="e-main" data-edit="${i},${j}"><div class="mini txt">${I.note}</div><span class="et">${esc(e.text||'(gelöschtes Rezept)')}</span></button>
+    <button class="xbtn" data-edit="${i},${j}" aria-label="Eintrag bearbeiten">${I.edit}</button>
     <button class="xbtn" data-del="${i},${j}" aria-label="Entfernen">${I.x}</button></li>`;
 }
+/* ---------- Eintrag im Wochenplan bearbeiten ---------- */
+function openEntrySheet(week, di, ei){
+  const plan = getPlan(week); const e = plan.days[di][ei]; if(!e) return;
+  const r = e.type==='recipe' ? recipeById(e.recipeId) : null;
+  const n = plan.days[di].length;
+  let mon = parseYmd(week);
+  const cur = r ? `${thumbHTML(r,'mini thumb')}<div><div class="t">${esc(r.title)}</div><div class="s">${esc(r.category||'Rezept')}</div></div>`
+               : `<div class="mini thumb txtico">${I.note}</div><div><div class="t">${esc(e.text||'(gelöschtes Rezept)')}</div><div class="s">Freitext</div></div>`;
+  const sh = openSheet(`${DAYS[di]}, ${fmtDay(addDays(mon,di))}`, `
+    <div class="pickitem" style="cursor:default">${cur}</div>
+    ${r?`<button class="btn ghost block" id="ee-open">${I.book} Rezept ansehen</button>`:''}
+    <div class="divider">Auf anderen Tag verschieben</div>
+    <div class="weeknav" style="box-shadow:none;padding:4px;margin-bottom:8px">
+      <button class="navbtn" id="ee-prev" aria-label="Vorherige Woche">${I.back}</button>
+      <div class="wk"><strong id="ee-kw"></strong><span id="ee-range"></span></div>
+      <button class="navbtn" id="ee-next" aria-label="Nächste Woche">${I.next}</button>
+    </div>
+    <div class="daychips" id="ee-days"></div>
+    <div class="btnrow" style="margin-top:14px">
+      ${n>1?`<button class="btn ghost" id="ee-up" ${ei===0?'disabled':''}>▲ Früher</button>
+             <button class="btn ghost" id="ee-down" ${ei===n-1?'disabled':''}>▼ Später</button>`:''}
+      <button class="btn danger" id="ee-del">${I.trash} Entfernen</button>
+    </div>
+    <div class="divider">Gericht ändern</div>
+    <div class="row"><input class="inp" id="ee-text" value="${r?'':esc(e.text||'')}" placeholder="${r?'Stattdessen Freitext eintragen':'Freitext'}" enterkeyhint="done" autocomplete="off">
+      <button class="btn primary" id="ee-savetext" aria-label="Freitext übernehmen">${I.check}</button></div>
+    ${S.recipes.length?`<label class="search" style="margin:12px 0 10px">${I.search}<input id="ee-q" type="search" placeholder="Anderes Rezept wählen" autocomplete="off"></label><div id="ee-list"></div>`:''}`);
+
+  const finish = msg=>{ closeSheet(); if(msg) toast(msg); setTimeout(render, 80) };
+  const save = ()=>savePlan(plan);
+
+  if(r) $('#ee-open',sh).onclick = ()=>{ closeSheet(); setTimeout(()=>go('#/recipe/'+encodeURIComponent(r.id)), 80) };
+
+  // Verschieben
+  const drawDays = ()=>{
+    const wk = ymd(mon); const todayStr = ymd(new Date());
+    $('#ee-kw',sh).textContent = 'KW '+isoWeek(mon); $('#ee-range',sh).textContent = fmtRange(mon);
+    $('#ee-days',sh).innerHTML = DAYS.map((dn,i)=>{ const d=addDays(mon,i); const isCur = wk===week && i===di;
+      return `<button data-day="${i}" class="${isCur?'cur':''} ${ymd(d)===todayStr?'today':''}" ${isCur?'aria-current="true"':''}>${dn.slice(0,2)} ${d.getDate()}.</button>` }).join('');
+    $$('#ee-days button',sh).forEach(b=>b.onclick=async()=>{
+      const td = +b.dataset.day; const tw = ymd(mon);
+      if(tw===week && td===di) return;
+      const src = getPlan(week); const k = src.days[di].indexOf(e); if(k>=0) src.days[di].splice(k,1);
+      await savePlan(src);
+      const dst = getPlan(tw); dst.days[td].push(e); await savePlan(dst);
+      finish(`Verschoben auf ${DAYS[td]}, ${fmtDay(addDays(mon,td))}`);
+    });
+  };
+  $('#ee-prev',sh).onclick = ()=>{ mon = addDays(mon,-7); drawDays() };
+  $('#ee-next',sh).onclick = ()=>{ mon = addDays(mon,7); drawDays() };
+  drawDays();
+
+  // Reihenfolge & Entfernen
+  const move = async dir=>{ const arr = plan.days[di]; const k = arr.indexOf(e); const t = k+dir;
+    if(k<0 || t<0 || t>=arr.length) return; [arr[k],arr[t]] = [arr[t],arr[k]]; await save(); finish() };
+  if($('#ee-up',sh)) $('#ee-up',sh).onclick = ()=>move(-1);
+  if($('#ee-down',sh)) $('#ee-down',sh).onclick = ()=>move(1);
+  $('#ee-del',sh).onclick = async ()=>{ const k = plan.days[di].indexOf(e); if(k>=0) plan.days[di].splice(k,1); await save(); finish('Eintrag entfernt') };
+
+  // Gericht ändern
+  const saveText = async ()=>{ const t = $('#ee-text',sh).value.trim(); if(!t){ $('#ee-text',sh).focus(); return }
+    e.type='text'; e.text=t; delete e.recipeId; await save(); finish('Geändert') };
+  $('#ee-savetext',sh).onclick = saveText;
+  $('#ee-text',sh).onkeydown = ev=>{ if(ev.key==='Enter'){ ev.preventDefault(); saveText() } };
+  if(S.recipes.length){
+    const draw = ()=>{
+      const q = norm($('#ee-q',sh).value);
+      const arr = S.recipes.filter(x=>(!r || x.id!==r.id) && (!q || norm(x.title+' '+(x.tags||[]).join(' ')+' '+x.category).includes(q))).sort((a,b)=>a.title.localeCompare(b.title,'de'));
+      $('#ee-list',sh).innerHTML = arr.length ? arr.map(x=>`<button class="pickitem" data-id="${esc(x.id)}">${thumbHTML(x,'mini thumb')}<div><div class="t">${esc(x.title)}</div><div class="s">${esc(x.category||'Ohne Kategorie')}</div></div></button>`).join('')
+        : '<p class="muted">Kein passendes Rezept.</p>';
+      $$('#ee-list .pickitem',sh).forEach(b=>b.onclick=async()=>{ e.type='recipe'; e.recipeId=b.dataset.id; delete e.text; await save(); finish('Geändert') });
+    };
+    $('#ee-q',sh).oninput = draw; draw();
+  }
+}
+
 async function addToPlan(week, day, entry){
   const p = getPlan(week); p.days[day].push({id:uid(), ...entry}); await savePlan(p);
 }
